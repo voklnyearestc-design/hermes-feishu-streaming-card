@@ -24,7 +24,7 @@ def validate(style):
             or type(notice.get("enabled", False)) is not bool):
         raise ValueError("invalid card.completion_notify")
     normalize_card_config(style, path="card")
-    if style.get("layout", "task") not in ("task", "mist", "single_line"):
+    if style.get("layout", "task") not in ("task", "mist", "single_line", "refined"):
         raise ValueError("invalid card.layout")
     if style.get("_presentation_mode", "task") not in ("task", "classic"):
         raise ValueError("invalid reading mode")

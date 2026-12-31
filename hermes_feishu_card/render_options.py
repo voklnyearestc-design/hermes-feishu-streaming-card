@@ -51,6 +51,9 @@ def card_render_options(config: Mapping[str, Any]) -> dict[str, Any]:
             ("max_timeline_items", 12), ("max_reasoning_chars", 1200), ("max_tool_result_chars", 600),
         )
     })
+    raw_layout = config.get("layout")
+    layout = raw_layout.strip().lower() if isinstance(raw_layout, str) else ""
+    presentation = "refined" if layout == "refined" else config.get("_presentation_mode", "classic")
     result.update(
         hide_successful_tool_activity=_boolean(config.get("_hide_successful_tool_activity"), False),
         reasoning_format=config.get("reasoning_format", "panel"),
@@ -64,7 +67,7 @@ def card_render_options(config: Mapping[str, Any]) -> dict[str, Any]:
         over_limit=over_limit if over_limit in {"native", "segmented"} else "native",
         native_tables=_boolean(config.get("native_tables"), False),
         width_mode=config.get("width_mode", "default"),
-        presentation=config.get("_presentation_mode", "classic"),
+        presentation=presentation,
         emoji_theme=normalize_emoji_theme(config.get("emoji_theme")),
     )
     return result

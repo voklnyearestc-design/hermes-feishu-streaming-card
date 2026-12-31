@@ -55,10 +55,11 @@ def _issued_here(state, event):
 class HfcAdapter(FeishuAdapter):
     SUPPORTS_NATIVE_STREAMING = True
 
-    def __init__(self, config, *, single_line=False, mist=False, settings=None):
+    def __init__(self, config, *, single_line=False, mist=False, refined=False, settings=None):
         super().__init__(config)
-        self._single_line = single_line or mist
+        self._single_line = single_line or mist or refined
         self._mist = mist
+        self._refined = refined
         self._settings = settings or {}
         self.book = Book()
         self._timers = Timers()
@@ -220,7 +221,10 @@ class HfcAdapter(FeishuAdapter):
             origin = self._inbound.get()
             event = origin() if origin else None
             slot.style = self._policy(event)[0] if event else self._current_style(slot.owner.chat)
-            slot.style.setdefault("layout", "mist" if self._mist else "single_line" if self._single_line else "task")
+            slot.style.setdefault(
+                "layout",
+                "refined" if self._refined else "mist" if self._mist else "single_line" if self._single_line else "task",
+            )
         phase = ("preface" if slot.preface else "final") if final else "stream"
         frozen = slot.sealed_seconds is not None
         elapsed = slot.elapsed(final=final)
@@ -461,6 +465,9 @@ class HfcAdapter(FeishuAdapter):
         def mist(elapsed, info=None):
             return render(text, seconds=elapsed, info=info, mist=True)
 
+        def refined(elapsed, info=None):
+            return render(text, seconds=elapsed, info=info, refined=True)
+
         # Only t2 ever had the a8 footer. Untimed and t1 cards without
         # display facts are already covered by single and mist above.
         def single_a8(elapsed, info=None):
@@ -476,8 +483,8 @@ class HfcAdapter(FeishuAdapter):
         # The saved payload digest must select the exact original renderer.
         # Layout can change across a restart. Rebuild t2 with the same style
         # as the plain variant. The older a3 and a2 formats never held facts.
-        current = mist if self._mist else single if self._single_line else task
-        with_facts = (task, single, mist, single_a8, mist_a8, single_a7)
+        current = refined if self._refined else mist if self._mist else single if self._single_line else task
+        with_facts = (task, single, mist, refined, single_a8, mist_a8, single_a7)
         candidates = [current, *(variant for variant in with_facts if variant is not current)]
         if "**" in text:
             candidates.append(lambda elapsed: render(text, seconds=elapsed, original_summary=True))

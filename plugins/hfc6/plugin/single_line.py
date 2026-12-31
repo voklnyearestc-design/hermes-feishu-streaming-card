@@ -37,32 +37,36 @@ def _status(title, color, seconds, mist):
     return _row("turn_status", text, time)
 
 
-def _usage(info: Facts, *, enabled, replay_a8: bool = False):
+def _usage(info: Facts, *, enabled, replay_a8: bool = False, muted: bool = False):
     """Keep punctuation inside the token pair. Only old receipts use a8 spacing."""
+    def _wrap(value: str) -> str:
+        return f'<font color="grey">{value}</font>' if muted else value
+
     fields = []
     name = label(info.model).rsplit("/", 1)[-1]
     if "model" in enabled and name and name.lower() != "unknown":
-        fields.append(_colored_model_label(name))
+        colored = _colored_model_label(name)
+        fields.append(_wrap(colored) if muted and "<font" not in colored else colored)
     if info.input_tokens is not None and info.output_tokens is not None:
         joiner = " · " if replay_a8 else "\u00a0·\u00a0"
         pair = [arrow + _format_count(getattr(info, key)) for key, arrow in
                 (("input_tokens", "↑"), ("output_tokens", "↓")) if key in enabled]
         if pair:
-            fields.append(joiner.join(pair))
+            fields.append(_wrap(joiner.join(pair)))
     if "context" in enabled and info.used is not None and info.limit:
         below_one = 0 < info.used * 100 < info.limit
         percent = "<1%" if below_one and not replay_a8 else f"{round(info.used / info.limit * 100)}%"
-        fields.append(f"ctx\u00a0{_format_count(info.used)}/{_format_count(info.limit)}\u00a0{percent}")
+        fields.append(_wrap(f"ctx\u00a0{_format_count(info.used)}/{_format_count(info.limit)}\u00a0{percent}"))
     if "output_rate" in enabled and info.rate and info.output_tokens is not None:
         from .display.render import _format_output_rate
         rate = _format_output_rate({"output_tokens": info.output_tokens, "output_tps": info.rate,
                                     "rate_basis": info.basis})
         if rate:
-            fields.append(rate)
+            fields.append(_wrap(rate))
     if "subscription_usage" in enabled and info.quota:
         from .display.subscription_usage import uses_codex_subscription
         if uses_codex_subscription(info.model, info.provider):
-            fields.append(info.quota)
+            fields.append(_wrap(info.quota))
     separator = " · " if replay_a8 else "\u3000"
     return _markdown("footer", separator.join(fields), "notation") if fields else None
 
@@ -99,32 +103,45 @@ def _usage_a7(info: Facts, panel):
 
 
 def apply(card, *, seconds: int, info: Facts | None, final: bool, mist: bool, replay_a7: bool,
-          replay_a8: bool = False, fields=()) -> None:
+          replay_a8: bool = False, refined: bool = False, fields=()) -> None:
     """Restyle known task states in place. Never infer a state from the answer or a tool."""
     header = card.get("header", {})
     color = header.get("template")
     title = header.get("title", {}).get("content", "").removeprefix("Hermes Agent · ")
-    if (color, title) not in {("blue", "执行中"), ("blue", "思考中"), ("blue", "状态更新"), ("green", "已完成")}:
+    allowed = {("blue", "执行中"), ("blue", "思考中"), ("blue", "状态更新"), ("green", "已完成")}
+    if refined:
+        allowed |= {("red", "已停止"), ("default", "等待新进展"), ("default", "等待状态同步")}
+    if (color, title) not in allowed:
         return
+    soft = mist or refined
+    tag_color = "neutral" if color == "default" else color
     elements = card["body"]["elements"]
     panel = next((e for e in elements if e.get("element_id") == "auxiliary_timeline"), None)
     remove = {"footer", "main_divider"}
     if panel is not None:
-        if mist:
-            panel.update(padding="8px 10px 8px 10px", background_color="grey-50",
+        if soft:
+            panel.update(padding="8px 12px 8px 12px" if refined else "8px 10px 8px 10px",
+                         background_color="grey-50",
                          border={"color": "grey-100", "corner_radius": "8px"})
         else:
             panel.pop("border", None)
             panel["padding"] = "0px 0px 0px 0px"
         tools = info.tools if info else ()
-        count = f'　<font color="grey">{len(tools)} 次工具调用</font>' if tools else ""
+        failed = sum(1 for t in tools if t.status in ("failed", "error", "blocked", "timeout", "cancelled", "interrupted"))
         if info and info.overflow:
             count = '　<font color="grey">超过 128 次工具调用</font>'
+        elif refined and tools and failed:
+            count = f'　<font color="grey">{len(tools)} 次工具</font> · <font color="red">{failed} 项异常</font>'
+        elif tools:
+            count = f'　<font color="grey">{len(tools)} 次工具调用</font>'
+        else:
+            count = ""
+        heading = "**思考过程**" if refined and not tools else "**执行过程**"
         panel["header"].update(
-            title={"tag": "markdown", "content": "**执行过程**" + count, "text_size": "small"},
-            icon_position="left" if mist else "right",
-            icon=_icon("right-small-ccm_outlined" if mist else "down-small-ccm_outlined", "grey"),
-            icon_expanded_angle=90 if mist else 180,
+            title={"tag": "markdown", "content": heading + count, "text_size": "small"},
+            icon_position="left" if soft else "right",
+            icon=_icon("right-small-ccm_outlined" if soft else "down-small-ccm_outlined", "grey"),
+            icon_expanded_angle=90 if soft else 180,
         )
         # Collapse duplicate live rows only if the complete record is available
         # inside the panel. Failures and cancellations must stay visible.
@@ -144,20 +161,26 @@ def apply(card, *, seconds: int, info: Facts | None, final: bool, mist: bool, re
             if len(row.get("element_id", "")) > 20:
                 row["element_id"] = f"history_{index}"
     if final and info and any(t.detail == "已选拒绝" for t in info.tools):
-        title, color = "已答复 · 已选拒绝", "blue"
-    result = [_status(title, color, seconds, mist)]
+        title, tag_color = "已答复 · 已选拒绝", "blue"
+    result = [_status(title, tag_color, seconds, soft)]
     for element in elements:
         if element.get("element_id") in remove:
             continue
         if element.get("element_id") == "tool_activity_summary":
             element["element_id"] = "tool_summary"
-        if element is panel and len(result) > 1 and not mist:
+        if element is panel and len(result) > 1 and not soft:
             result.append({"tag": "hr", "element_id": "main_divider"})
         result.append(element)
     if final and info is not None:
-        usage = _usage_a7(info, panel) if replay_a7 else _usage(info, enabled=fields, replay_a8=replay_a8)
+        usage = (_usage_a7(info, panel) if replay_a7
+                 else _usage(info, enabled=fields, replay_a8=replay_a8, muted=refined))
         if usage:
+            if refined and len(result) > 1 and result[-1] is not panel:
+                result.append({"tag": "hr", "element_id": "main_divider"})
             result.append(usage)
     del card["header"]
-    card["body"].update(elements=result, vertical_spacing="10px" if mist else "12px",
-                        padding="12px 14px 12px 14px" if mist else "14px 16px 14px 16px")
+    card["body"].update(
+        elements=result,
+        vertical_spacing="10px" if soft else "12px",
+        padding="14px 16px 14px 16px" if refined else ("12px 14px 12px 14px" if mist else "14px 16px 14px 16px"),
+    )

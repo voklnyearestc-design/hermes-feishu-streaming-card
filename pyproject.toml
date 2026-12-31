@@ -69,6 +69,7 @@ include = [
   "plugins/hfc6/**/*.py",
   "hermes_feishu_card/cli_reports.py",
   "hermes_feishu_card/card_view.py",
+  "hermes_feishu_card/refined_style.py",
   "hermes_feishu_card/approval_rule_hints.py",
   "hermes_feishu_card/card_segmentation.py",
   "hermes_feishu_card/display_redaction.py",
@@ -145,6 +146,7 @@ python_version = "3.12"
 files = [
   "hermes_feishu_card/cli_reports.py",
   "hermes_feishu_card/card_view.py",
+  "hermes_feishu_card/refined_style.py",
   "hermes_feishu_card/approval_rule_hints.py",
   "hermes_feishu_card/card_segmentation.py",
   "hermes_feishu_card/display_redaction.py",

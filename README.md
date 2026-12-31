@@ -45,7 +45,7 @@ HFC 把 Hermes Agent Gateway 的飞书/Lark 回复变成持续更新的交互式
 
 **同一 profile 只启用一种方式。** 原生插件与官方 `feishu`、旧的 `hermes-feishu-card` 入口互斥。已有补丁的环境先保留原安装，另用干净环境验证。其他 Hermes 版本尚未通过原生插件验证。
 
-要用图中的柔雾样式，在原生插件的 `plugins.entries.hfc-feishu.settings.card` 下设置 `layout: mist`。默认沿用任务卡 `task`，也可选清透 `single_line`。[查看完整配置](docs/hfc6.md#启用柔雾)
+要用图中的柔雾样式，在原生插件的 `plugins.entries.hfc-feishu.settings.card` 下设置 `layout: mist`。也可选凝练样式 `layout: refined`（无厚重色块顶栏，顶部单行状态标签＋右上角耗时、浅灰圆角可折叠执行过程面板含异常计数、以及低权重灰色统计页脚；侧车模式同样支持 `card.layout: refined` 与离线预览对比）。默认沿用任务卡 `task`，也可选清透 `single_line`。[查看完整配置](docs/hfc6.md#启用柔雾)
 
 **验证范围**　已在 Mac 飞书实测审批续答、工具记录和用量。多人交错、断线重试及插件切换在隔离环境验证。Android 和 iOS 不在验收范围内。
 

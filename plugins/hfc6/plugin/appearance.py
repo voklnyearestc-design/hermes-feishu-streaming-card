@@ -84,14 +84,14 @@ def _project_facts(session: CardSession, info: Facts, *, live: bool, now: float)
 
 def render(text: str, *, phase: Literal["stream", "final", "preface"] = "final",
            seconds: int = 0, original_summary: bool = False, info: Facts | None = None,
-           single_line: bool = False, mist: bool = False, _replay_a7: bool = False,
-           _replay_a8: bool = False, style: dict | None = None) -> str | None:
+           single_line: bool = False, mist: bool = False, refined: bool = False,
+           _replay_a7: bool = False, _replay_a8: bool = False, style: dict | None = None) -> str | None:
     live = phase == "stream"
     style = style or {}
     split = phase == "final" and style.get("over_limit") == "segmented"
     layout = style.get("layout")
     if layout:
-        single_line, mist = layout == "single_line", layout == "mist"
+        single_line, mist, refined = layout == "single_line", layout == "mist", layout == "refined"
     activity = bool(live and info and (info.tools or info.thinking.strip()))
     if (not text.strip() and not activity) or len(text) > SAFE_CARD_JSON_BYTES * (5 if split else 1):
         return None
@@ -121,9 +121,10 @@ def render(text: str, *, phase: Literal["stream", "final", "preface"] = "final",
         # A permanent "已完成" or "等待审批" here would outlive that decision.
         card["header"] = {"template": "blue", "title": {"tag": "plain_text",
                                                         "content": TITLE + " · 状态更新"}}
-    if single_line or mist:
-        apply_single_line(card, seconds=seconds if "duration" in fields else 0, info=info, fields=fields, final=phase == "final",
-                          mist=mist, replay_a7=_replay_a7, replay_a8=_replay_a8)
+    if single_line or mist or refined:
+        apply_single_line(card, seconds=seconds if "duration" in fields else 0, info=info, fields=fields,
+                          final=phase == "final", mist=mist, refined=refined,
+                          replay_a7=_replay_a7, replay_a8=_replay_a8)
     if info and info.overflow:
         card["body"]["elements"].insert(-1, {"tag": "markdown", "text_size": "notation",
                                              "content": "工具调用超过 128 次，仅保留前 128 次的记录。"})

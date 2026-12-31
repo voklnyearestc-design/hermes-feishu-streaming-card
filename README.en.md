@@ -51,7 +51,7 @@ HFC turns Hermes Agent Gateway replies in Feishu/Lark into interactive streaming
 
 **Use one provider per profile.** Disable the `feishu` and `hermes-feishu-card` entries before enabling `hfc-feishu`. If your installation has source patches, keep it intact and try the plugin in a separate clean environment. Other Hermes versions remain unverified for this plugin.
 
-For the look shown above, set `layout: mist` under `plugins.entries.hfc-feishu.settings.card`. The default is `task`. Choose `single_line` for a lighter divider. [Full configuration](docs/hfc6.en.md#enable-the-mist-layout)
+For the look shown above, set `layout: mist` under `plugins.entries.hfc-feishu.settings.card`. You can also choose `layout: refined` for a polished headerless layout with a single-row status badge and elapsed time bar, a soft rounded collapsible process panel with failure counts, and muted grey usage metadata (also supported in sidecar mode via `card.layout: refined` and offline previews). The default is `task`, and `single_line` remains available for a lighter divider. [Full configuration](docs/hfc6.en.md#enable-the-mist-layout)
 
 **Verification scope**　Approval continuations, tool activity and usage were tested in Feishu for Mac. Concurrent senders, network retries and provider changes were tested in isolation. Android and iOS are outside the desktop acceptance scope.
 
