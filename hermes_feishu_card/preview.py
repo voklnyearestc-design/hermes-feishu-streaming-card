@@ -96,7 +96,7 @@ def build_preview(report: dict[str, Any]) -> dict[str, Any]:
     scenarios = []
     for key, label, session in sample_sessions():
         variants = {}
-        for layout in ("classic", "task"):
+        for layout in ("classic", "task", "refined"):
             result = render_card_result(
                 session, **{**options, "presentation": layout},
                 title="示例任务", footer_fields=values["footer_fields"],

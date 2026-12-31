@@ -91,7 +91,7 @@ display:
 ```
 
 - **插件互斥。** 从 `enabled` 移除 `feishu` 和 `hermes-feishu-card`，并把两者都写进 `disabled`，即使没有安装 V5。将 `hfc-feishu` 从 `disabled` 移除并加入 `enabled`。缺少这两项禁用声明或平台已被其他适配器占用时，HFC 会拒绝注册。不要关闭 `platforms.feishu.enabled`。
-- **外观。** `mist` 是柔雾，左侧状态标签、右侧耗时，执行过程有浅灰底。`single_line` 是清透，使用小图标和细分隔线。`task` 保留 V5 标题栏，也是未配置或填错时的默认样式。插件读取 `settings`，兼容旧 `config`。修改后重启测试进程，新消息使用新外观。
+- **外观。** `refined` 是凝练样式，顶部单行状态标签＋右侧耗时、浅灰圆角执行过程面板（含异常数提示）和低权重灰色统计页脚，并覆盖停止/等待/恢复状态。`mist` 是柔雾，左侧状态标签、右侧耗时，执行过程有浅灰底。`single_line` 是清透，使用小图标和细分隔线。`task` 保留 V5 标题栏，也是未配置或填错时的默认样式。插件读取 `settings`，兼容旧 `config`。修改后重启测试进程，新消息使用新外观。
 - **工具。** `tool_progress: "off"` 关闭飞书原生进度行，`tool_activity: full` 让卡片接手。可改为 `summary` 简化运行中的记录，或用 `hidden` 隐藏整轮工具记录。缺少可核实的工具事件时不会补造记录。
 - **实时思考。** 默认关闭。需要预览时，在同一个 `plugins` 段设置 `stream_reasoning_deltas: true`，并将 `plugins.entries.hfc-feishu.settings.card.show_reasoning` 改为 `true`。保持 `display.platforms.feishu.show_reasoning: false`。`stream_reasoning_deltas` 影响整个 profile，开启前请核对其他订阅该事件的插件。预览需要正文流和上游可见片段。终稿与 HFC 回执不保留思考原文，飞书可能保留曾收到的内容。
 

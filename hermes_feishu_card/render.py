@@ -34,6 +34,9 @@ from .presentation import (
     apply_task_presentation, task_interaction_prompt,
     task_button_label, task_answer_code_projection,
 )
+from .refined_style import apply_refined_presentation
+
+_TASK_PRESENTATIONS = frozenset({"task", "refined"})
 from .content_plan import plan_main_content, render_content_plan
 from .text import (
     TableOverflowResult,
@@ -186,7 +189,7 @@ def render_card_result(
     approval_rule_hints: bool = False,
     emoji_theme: str = "off",
 ) -> CardRenderResult:
-    if presentation == "task" and session.status == "failed" and session.terminal_reasoning_notice:
+    if presentation in _TASK_PRESENTATIONS and session.status == "failed" and session.terminal_reasoning_notice:
         # This source marker comes from the terminal event, never a text match.
         # Keep one view for both the payload budget and actual body rendering.
         session = copy.copy(session)
@@ -349,7 +352,7 @@ def _render_card_unchecked(
     approval_rule_hints: bool = False,
     emoji_theme: str = "off",
 ) -> Dict[str, Any]:
-    if presentation == "task":
+    if presentation in _TASK_PRESENTATIONS:
         text_sizes = {**TASK_TEXT_SIZE_DEFAULTS, **dict(text_sizes or {})}
     used_text_size_roles: set[str] = set()
     status = _render_status(session, status_config=status_config)
@@ -371,8 +374,8 @@ def _render_card_unchecked(
         session,
         footer_fields,
         display_status=display_status,
-        compact=presentation == "task",
-        include_status=presentation != "task" or native_reply_completed,
+        compact=presentation in _TASK_PRESENTATIONS,
+        include_status=presentation not in _TASK_PRESENTATIONS or native_reply_completed,
         tool_activity=tool_activity,
         # Maintainer note (contract change): the footer no longer repeats "本轮回复结束" at all.
         # The user asked for it to go from the footer ("footer 区域不显示本轮回复结束"), and only
@@ -469,7 +472,7 @@ def _render_card_unchecked(
             live_thinking=(
                 session.thinking_text
                 if (not stream_thinking_to_body and session.status not in {"completed", "failed"}
-                    or presentation == "task" and session.status == "failed"
+                    or presentation in _TASK_PRESENTATIONS and session.status == "failed"
                     and session.terminal_reasoning_notice)
                 else ""
             ),
@@ -485,9 +488,9 @@ def _render_card_unchecked(
             max_chars=max_tool_result_chars,
             hide_successful=hide_terminal_tools,
             tool_activity=tool_activity,
-            task_layout=presentation == "task",
+            task_layout=presentation in _TASK_PRESENTATIONS,
             details_in_timeline=rendered_tool_ids,
-            observation_only=presentation == "task" and bool(task_presentation(session).observation),
+            observation_only=presentation in _TASK_PRESENTATIONS and bool(task_presentation(session).observation),
         )
     )
     elements.extend(tool_activity_elements)
@@ -622,7 +625,7 @@ def _render_card_unchecked(
         card["header"] = header
     legacy_fallback_card = None
     if _uses_legacy_callback_card(session, interaction_mode=interaction_mode):
-        if presentation == "task":
+        if presentation in _TASK_PRESENTATIONS:
             legacy_fallback_card = _render_legacy_callback_card(
                 session, header=header,
                 profile_id=_normalize_interaction_profile_id(interaction_profile_id),
@@ -637,11 +640,15 @@ def _render_card_unchecked(
             presentation=presentation,
             approval_rule_hints=approval_rule_hints,
         )
-    if presentation == "task":
+    if presentation in _TASK_PRESENTATIONS:
         card = apply_task_presentation(
             card, session, title=configured_title, action=header_action or runtime_summary,
             has_primary_content=bool(session.answer_text or (stream_thinking_to_body and session.thinking_text)),
             legacy_fallback_card=legacy_fallback_card,
+        )
+    if presentation == "refined":
+        card = apply_refined_presentation(
+            card, session, footer_fields=footer_fields,
         )
     return card
 
@@ -714,7 +721,7 @@ def render_legacy_interaction_callback_card(
         presentation=presentation,
     )
 
-    if presentation == "task":
+    if presentation in _TASK_PRESENTATIONS:
         classic = _render_legacy_callback_card(
             session, header=header,
             profile_id=_normalize_interaction_profile_id(interaction_profile_id),
@@ -807,7 +814,7 @@ def _render_legacy_callback_card(
     # These task buttons use the same complete-label predicate as presentation.
     # Omit only our generated list, never matching prompt/description content.
     choices_on_buttons = (
-        presentation == "task" and not interaction.multi_select and bool(interaction.options)
+        presentation in _TASK_PRESENTATIONS and not interaction.multi_select and bool(interaction.options)
         and len({option.value for option in interaction.options}) == len(interaction.options)
         and all(task_button_label(option.label) for option in interaction.options)
     )
@@ -952,7 +959,7 @@ def _primary_text_for_session(
 ) -> str:
     if session.status in {"completed", "failed"} or session.answer_text:
         text = normalize_stream_text(session.answer_text)
-        if (presentation == "task" and session.delivery_kind == "chat"
+        if (presentation in _TASK_PRESENTATIONS and session.delivery_kind == "chat"
                 and not session.terminal_reasoning_notice):
             return task_answer_code_projection(text, max_block_size=MAIN_CONTENT_CHUNK_CHARS)
         return text
@@ -1707,7 +1714,7 @@ def _interaction_review_elements(
     #   2. the scope is always masked, so retention does not put credentials into group history.
     elements = []
     if interaction.prompt:
-        prompt = task_interaction_prompt(interaction) if presentation == "task" else interaction.prompt
+        prompt = task_interaction_prompt(interaction) if presentation in _TASK_PRESENTATIONS else interaction.prompt
         elements.append({"tag": "markdown", "content": prompt})
     if interaction.description:
         elements.append(

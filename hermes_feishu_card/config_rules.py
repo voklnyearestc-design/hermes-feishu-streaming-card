@@ -219,6 +219,7 @@ CARD_TEXT_SIZE_DEFAULTS = {
 CARD_TEXT_SIZE_DEVICE_KEYS = frozenset({"default", "pc", "mobile"})
 CARD_TABLE_OVERFLOW_MODES = frozenset({"compact", "truncate"})
 CARD_OVER_LIMIT_MODES = frozenset({"native", "segmented"})
+CARD_LAYOUT_VALUES = frozenset({"default", "task", "refined"})
 SERVICE_MANAGER_VALUES = frozenset(
     {"auto", "systemd-user", "systemd-system", "detached"}
 )
@@ -594,9 +595,21 @@ def _normalize_bot_card_configs(value: object, *, path: str) -> None:
         )
 
 
+def normalize_card_layout(
+    value: object, *, path: str = "card.layout"
+) -> str:
+    if not isinstance(value, str) or value.strip().lower() not in CARD_LAYOUT_VALUES:
+        raise ValueError(f"{path} must be default, task or refined")
+    return value.strip().lower()
+
+
 def normalize_card_config(value: object, *, path: str) -> None:
     if not isinstance(value, dict):
         return
+    if "layout" in value:
+        value["layout"] = normalize_card_layout(
+            value["layout"], path=f"{path}.layout"
+        )
     if "chat_overrides" in value:
         value["chat_overrides"] = normalize_chat_overrides(
             value["chat_overrides"], path=f"{path}.chat_overrides"

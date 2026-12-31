@@ -481,3 +481,36 @@ class AppearanceTests(unittest.TestCase):
         self.assertTrue((display / "render.py").is_file())
         self.assertFalse(any((display / x).exists() for x in (
             "hook_runtime.py", "server.py", "hermes_plugin_runtime.py", "install", "interaction_resolver.py")))
+
+    def test_refined_layout_muted_footer_panel_and_settings(self):
+        settings_mod = importlib.import_module("hfc-feishu.settings")
+        self.assertEqual(settings_mod.validate({"layout": "refined"})["layout"], "refined")
+
+        info = self.facts.Facts(
+            (self.facts.Step("read_file", "success", 28), self.facts.Step("terminal", "failed", 140)),
+            "opencode-go/deepseek-v4.1-flash", "custom", 4200, 310, 1200, 1000000,
+        )
+        raw = self.view.render("核对完成，发现 1 项异常。", seconds=9, info=info, style={"layout": "refined"})
+        card = json.loads(raw)
+        self.assertNotIn("header", card)
+        self.assertEqual(card["body"]["padding"], "14px 16px 14px 16px")
+        self.assertEqual(card["body"]["vertical_spacing"], "10px")
+        elements = card["body"]["elements"]
+        self.assertIn("<text_tag color='green'>已完成</text_tag>", elements[0]["columns"][0]["elements"][0]["content"])
+        self.assertIn('<font color="grey">9s</font>', elements[0]["columns"][1]["elements"][0]["content"])
+        panel = next(e for e in elements if e.get("element_id") == "auxiliary_timeline")
+        self.assertEqual(panel["background_color"], "grey-50")
+        self.assertEqual(panel["padding"], "8px 12px 8px 12px")
+        self.assertIn('<font color="red">1 项异常</font>', panel["header"]["title"]["content"])
+        footer = elements[-1]
+        self.assertEqual(footer["element_id"], "footer")
+        self.assertIn('<font color="indigo">deepseek-v4.1-flash</font>', footer["content"])
+        self.assertIn('<font color="grey">↑4.2k\u00a0·\u00a0↓310</font>', footer["content"])
+        self.assertIn('<font color="grey">ctx\u00a01.2k/1m\u00a0<1%</font>', footer["content"])
+        self.assertEqual(self.limit.serialize_card_for_delivery(card), raw)
+
+        # Short reply with footer and no panel uses a clean divider before footer
+        simple_info = self.facts.Facts(model="vendor/deepseek-v4.1-flash", input_tokens=200, output_tokens=40)
+        simple_raw = self.view.render("简短答复", seconds=2, info=simple_info, style={"layout": "refined"})
+        simple_ids = [e.get("element_id") for e in json.loads(simple_raw)["body"]["elements"]]
+        self.assertEqual(simple_ids, ["turn_status", "main_content", "main_divider", "footer"])

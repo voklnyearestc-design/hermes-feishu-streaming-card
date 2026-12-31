@@ -31,12 +31,13 @@ def register(ctx):
 
     # Bind appearance to the registered profile, never a process-global flag.
     layout = ctx.get_config("card.layout")
-    factory = (partial(HfcAdapter, single_line=True, mist=layout == "mist")
-               if layout in ("single_line", "mist") else HfcAdapter)
+    factory = (partial(HfcAdapter, single_line=True, mist=layout == "mist", refined=layout == "refined")
+               if layout in ("single_line", "mist", "refined") else HfcAdapter)
     options = {k: ctx.get_config(k, {}) for k in ("card", "bindings", "profiles", "bots")}
     if any(options.values()):
-        factory = partial(HfcAdapter, settings=options, single_line=layout in ("single_line", "mist"),
-                          mist=layout == "mist")
+        factory = partial(HfcAdapter, settings=options,
+                          single_line=layout in ("single_line", "mist", "refined"),
+                          mist=layout == "mist", refined=layout == "refined")
     fields = platform_kwargs()
     fields["adapter_factory"] = factory
     # Preserve the upstream standalone sender for cron and all native tools.
